@@ -37,13 +37,30 @@ jobs:
         with:
           flutter-version: '3.24.5'
           channel: 'stable'
-      - name: Ensure Android project scaffold
-        run: flutter create --project-name q_inspect --platforms=android --org com.qinspect.app .
+      - name: Ensure Android project scaffold and ProGuard/SDK config
+        run: |
+          flutter create --project-name q_inspect --platforms=android --org com.qinspect.app .
+          cat << 'EOF' > android/app/proguard-rules.pro
+          -dontwarn com.google.mlkit.vision.text.**
+          -keep class com.google.mlkit.** { *; }
+          EOF
+          python3 - << 'PY'
+          p = "android/app/build.gradle"
+          s = open(p).read()
+          s = s.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 35")
+          s = s.replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 35")
+          target = "signingConfig = signingConfigs.debug"
+          if target in s:
+              s = s.replace(target, target + "\n            minifyEnabled false\n            shrinkResources false\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'")
+          elif "signingConfig signingConfigs.debug" in s:
+              s = s.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.debug\n            minifyEnabled false\n            shrinkResources false\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'")
+          open(p, "w").write(s)
+          PY
       - run: flutter pub get
       - name: Build Release APK
-        run: flutter build apk --release --no-shrink
+        run: flutter build apk --release
       - name: Build Split APKs
-        run: flutter build apk --split-per-abi --release --no-shrink
+        run: flutter build apk --split-per-abi --release
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -70,7 +87,7 @@ jobs:
 
   build-windows:
     needs: test-and-analyze
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
