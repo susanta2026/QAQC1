@@ -41,9 +41,9 @@ jobs:
         run: flutter create --project-name q_inspect --platforms=android --org com.qinspect.app .
       - run: flutter pub get
       - name: Build Release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --no-shrink
       - name: Build Split APKs
-        run: flutter build apk --split-per-abi --release
+        run: flutter build apk --split-per-abi --release --no-shrink
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
