@@ -49,7 +49,6 @@ class AppTheme {
         primary: navyBlue,
         secondary: navyLight,
         surface: Colors.white,
-        background: lightGray,
       ),
       scaffoldBackgroundColor: lightGray,
       appBarTheme: const AppBarTheme(
