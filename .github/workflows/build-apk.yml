@@ -45,6 +45,15 @@ jobs:
           -keep class com.google.mlkit.** { *; }
           EOF
           python3 - << 'PY'
+          rb = "android/build.gradle"
+          rbs = open(rb).read()
+          if "ext.flutter" not in rbs:
+              rbs = rbs.replace(
+                  "allprojects {",
+                  "allprojects {\n    ext.flutter = [compileSdkVersion: 35, minSdkVersion: 21, targetSdkVersion: 35]",
+                  1,
+              )
+              open(rb, "w").write(rbs)
           p = "android/app/build.gradle"
           s = open(p).read()
           s = s.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 35")
