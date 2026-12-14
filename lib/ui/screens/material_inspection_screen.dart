@@ -7,6 +7,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/material_model.dart';
 import '../../providers/app_provider.dart';
+import '../widgets/quick_export_button.dart';
 import '../widgets/status_badge.dart';
 import 'ai_material_generator_screen.dart';
 import 'material_detail_screen.dart';
@@ -240,6 +241,8 @@ class _MaterialInspectionScreenState extends State<MaterialInspectionScreen> {
                   ),
                 ),
               ),
+              const QuickExportButton(reportType: 'MATERIAL'),
+              const SizedBox(width: 6),
               IconButton(
                 tooltip: 'Import Daftar Material (OCR)',
                 icon: const Icon(Icons.document_scanner_outlined,
@@ -452,6 +455,27 @@ class _MaterialInspectionScreenState extends State<MaterialInspectionScreen> {
                           m, AppConstants.photoCatHeatNumber, 'Heat', p),
                       _photoChip(
                           m, AppConstants.photoCatCertificate, 'MTC', p),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppTheme.navyBlue,
+                          side: const BorderSide(color: AppTheme.navyBlue),
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                        ),
+                        onPressed: () => setState(() {
+                          _selectedDetailIndex = i;
+                          _viewMode = 'detail';
+                        }),
+                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        label: const Text('Edit'),
+                      ),
                     ],
                   ),
                 ],

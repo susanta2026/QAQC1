@@ -214,7 +214,7 @@ class AppProvider extends ChangeNotifier {
     await refreshActiveProjectData();
   }
 
-  Future<void> duplicateMaterial(MaterialItem source) async {
+  Future<MaterialItem> duplicateMaterial(MaterialItem source) async {
     final code = await _repo.nextMaterialCode(source.projectId);
     final now = IdGenerator.nowIso();
     final copy = source.copyWith(
@@ -226,6 +226,7 @@ class AppProvider extends ChangeNotifier {
     );
     await _repo.saveMaterial(copy);
     await refreshActiveProjectData();
+    return copy;
   }
 
   Future<void> deleteMaterial(String materialId) async {
@@ -356,6 +357,41 @@ class AppProvider extends ChangeNotifier {
   Future<void> saveJoint(NdtJoint joint) async {
     await _repo.saveJoint(joint.copyWith(updatedAt: IdGenerator.nowIso()));
     await refreshActiveProjectData();
+  }
+
+  Future<NdtJoint> duplicateJoint(NdtJoint source, {String? newJointNumber}) async {
+    final existing = ndtJointsMap[source.ndtInspectionId] ?? [];
+    final code = await _repo.nextJointCode(source.projectId);
+    final now = IdGenerator.nowIso();
+    final copy = NdtJoint(
+      id: IdGenerator.newUuid(),
+      projectId: source.projectId,
+      ndtInspectionId: source.ndtInspectionId,
+      jointCode: code,
+      itemNo: existing.length + 1,
+      jointNumber: (newJointNumber != null && newJointNumber.trim().isNotEmpty)
+          ? newJointNumber.trim()
+          : '${source.jointNumber} (Copy)',
+      vesselNumber: source.vesselNumber,
+      jointLocation: source.jointLocation,
+      weldType: source.weldType,
+      weldSize: source.weldSize,
+      materialSpecification: source.materialSpecification,
+      inspectionDate: source.inspectionDate,
+      typeOfIndication: source.typeOfIndication,
+      locationOfIndication: source.locationOfIndication,
+      sizeOfIndication: source.sizeOfIndication,
+      indicationRelevance: source.indicationRelevance,
+      evaluationResult: source.evaluationResult,
+      acceptanceCriteria: source.acceptanceCriteria,
+      inspectionStatus: source.inspectionStatus,
+      remarks: source.remarks,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await _repo.saveJoint(copy);
+    await refreshActiveProjectData();
+    return copy;
   }
 
   Future<void> deleteJoint(String jointId) async {

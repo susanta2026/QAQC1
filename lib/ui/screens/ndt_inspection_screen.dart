@@ -5,6 +5,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/ndt_model.dart';
 import '../../providers/app_provider.dart';
+import '../widgets/quick_export_button.dart';
 import '../widgets/status_badge.dart';
 import 'ndt_joint_detail_screen.dart';
 import 'project_management_screen.dart';
@@ -307,6 +308,8 @@ class _NdtInspectionScreenState extends State<NdtInspectionScreen> {
                   ),
                 ),
               ),
+              const QuickExportButton(reportType: 'NDT'),
+              const SizedBox(width: 6),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   padding:
@@ -491,6 +494,22 @@ class _NdtInspectionScreenState extends State<NdtInspectionScreen> {
                       _jointPhotoChip(j, AppConstants.ndtPhotoBefore, p),
                       const SizedBox(width: 8),
                       _jointPhotoChip(j, AppConstants.ndtPhotoAfter, p),
+                      const Spacer(),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppTheme.navyBlue,
+                          side: const BorderSide(color: AppTheme.navyBlue),
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                        ),
+                        onPressed: () => setState(() {
+                          _selectedJointIdx = i;
+                          _viewMode = 'detail';
+                        }),
+                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        label: const Text('Edit'),
+                      ),
                     ],
                   ),
                 ],

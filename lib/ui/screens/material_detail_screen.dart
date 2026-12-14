@@ -23,19 +23,231 @@ class MaterialDetailView extends StatefulWidget {
 
 class _MaterialDetailViewState extends State<MaterialDetailView> {
   late int _index;
+  String? _loadedMaterialId;
+
+  final _itemNoCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
+  final _typeCtrl = TextEditingController();
+  final _gradeCtrl = TextEditingController();
+  final _specCtrl = TextEditingController();
+  final _sizeCtrl = TextEditingController();
+  final _thickCtrl = TextEditingController();
+  final _unitCtrl = TextEditingController();
+  final _poCtrl = TextEditingController();
+  final _doCtrl = TextEditingController();
+  final _mfgCtrl = TextEditingController();
+  final _originCtrl = TextEditingController();
+  final _locCtrl = TextEditingController();
+  final _inspectorCtrl = TextEditingController();
+  final _docQtyCtrl = TextEditingController();
+  final _actualQtyCtrl = TextEditingController();
+  final _heatDocCtrl = TextEditingController();
+  final _heatActualCtrl = TextEditingController();
+  final _certNoCtrl = TextEditingController();
+  final _remarksCtrl = TextEditingController();
+
+  String _heatVerify = AppConstants.verifyNotVerified;
+  String _status = AppConstants.statusPending;
+  bool _docsConfirmed = false;
+  List<PhysicalChecklistItem> _checklist = [];
+  List<TextEditingController> _checklistRemarkCtrls = [];
 
   @override
   void initState() {
     super.initState();
     _index = widget.initialIndex;
+    if (widget.materials.isNotEmpty) {
+      _loadFromMaterial(widget.materials[_index]);
+    }
   }
 
   @override
   void didUpdateWidget(covariant MaterialDetailView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_index >= widget.materials.length) {
-      _index = widget.materials.isEmpty ? 0 : widget.materials.length - 1;
+    if (widget.materials.isEmpty) {
+      _loadedMaterialId = null;
+      return;
     }
+    if (_index >= widget.materials.length) {
+      _index = widget.materials.length - 1;
+    }
+    final current = widget.materials[_index];
+    if (current.id != _loadedMaterialId) {
+      _loadFromMaterial(current);
+    }
+  }
+
+  void _disposeChecklistCtrls() {
+    for (final c in _checklistRemarkCtrls) {
+      c.dispose();
+    }
+    _checklistRemarkCtrls = [];
+  }
+
+  void _loadFromMaterial(MaterialItem m) {
+    _loadedMaterialId = m.id;
+    _itemNoCtrl.text = m.itemNumber;
+    _descCtrl.text = m.materialDescription;
+    _typeCtrl.text = m.materialType;
+    _gradeCtrl.text = m.materialGrade;
+    _specCtrl.text = m.materialSpecification;
+    _sizeCtrl.text = m.sizeDimension;
+    _thickCtrl.text = m.nominalThickness;
+    _unitCtrl.text = m.unit;
+    _poCtrl.text = m.poNumber;
+    _doCtrl.text = m.doNumber;
+    _mfgCtrl.text = m.manufacturer;
+    _originCtrl.text = m.countryOfOrigin;
+    _locCtrl.text = m.inspectionLocation;
+    _inspectorCtrl.text = m.inspectorName;
+    _docQtyCtrl.text = '${m.documentQuantity}';
+    _actualQtyCtrl.text = '${m.actualQuantity}';
+    _heatDocCtrl.text = m.heatNumberDoc;
+    _heatActualCtrl.text = m.heatNumberActual;
+    _certNoCtrl.text = m.certificateNumber;
+    _remarksCtrl.text = m.remarks;
+
+    _heatVerify = [
+      AppConstants.verifyMatch,
+      AppConstants.verifyNotMatch,
+      AppConstants.verifyNotVerified,
+    ].contains(m.heatVerificationResult)
+        ? m.heatVerificationResult
+        : AppConstants.verifyNotVerified;
+
+    _status = AppConstants.materialStatuses.contains(m.inspectionStatus)
+        ? m.inspectionStatus
+        : AppConstants.statusPending;
+    _docsConfirmed = m.docsConfirmed;
+
+    _disposeChecklistCtrls();
+    _checklist = List<PhysicalChecklistItem>.from(m.checklist);
+    _checklistRemarkCtrls = _checklist
+        .map((item) => TextEditingController(text: item.remarks))
+        .toList();
+  }
+
+  @override
+  void dispose() {
+    _itemNoCtrl.dispose();
+    _descCtrl.dispose();
+    _typeCtrl.dispose();
+    _gradeCtrl.dispose();
+    _specCtrl.dispose();
+    _sizeCtrl.dispose();
+    _thickCtrl.dispose();
+    _unitCtrl.dispose();
+    _poCtrl.dispose();
+    _doCtrl.dispose();
+    _mfgCtrl.dispose();
+    _originCtrl.dispose();
+    _locCtrl.dispose();
+    _inspectorCtrl.dispose();
+    _docQtyCtrl.dispose();
+    _actualQtyCtrl.dispose();
+    _heatDocCtrl.dispose();
+    _heatActualCtrl.dispose();
+    _certNoCtrl.dispose();
+    _remarksCtrl.dispose();
+    _disposeChecklistCtrls();
+    super.dispose();
+  }
+
+  MaterialItem _buildEditedMaterial(MaterialItem base) {
+    final updatedChecklist = List<PhysicalChecklistItem>.generate(
+      _checklist.length,
+      (i) => _checklist[i].copyWith(
+        remarks: _checklistRemarkCtrls[i].text.trim(),
+      ),
+    );
+    return base.copyWith(
+      itemNumber: _itemNoCtrl.text.trim(),
+      materialDescription: _descCtrl.text.trim(),
+      materialType: _typeCtrl.text.trim(),
+      materialGrade: _gradeCtrl.text.trim(),
+      materialSpecification: _specCtrl.text.trim(),
+      sizeDimension: _sizeCtrl.text.trim(),
+      nominalThickness: _thickCtrl.text.trim(),
+      unit: _unitCtrl.text.trim(),
+      poNumber: _poCtrl.text.trim(),
+      doNumber: _doCtrl.text.trim(),
+      manufacturer: _mfgCtrl.text.trim(),
+      countryOfOrigin: _originCtrl.text.trim(),
+      inspectionLocation: _locCtrl.text.trim(),
+      inspectorName: _inspectorCtrl.text.trim(),
+      documentQuantity: double.tryParse(_docQtyCtrl.text.trim()) ?? 0,
+      actualQuantity: double.tryParse(_actualQtyCtrl.text.trim()) ?? 0,
+      heatNumberDoc: _heatDocCtrl.text.trim(),
+      heatNumberActual: _heatActualCtrl.text.trim(),
+      certificateNumber: _certNoCtrl.text.trim(),
+      heatVerificationResult: _heatVerify,
+      inspectionStatus: _status,
+      docsConfirmed: _docsConfirmed,
+      remarks: _remarksCtrl.text.trim(),
+      checklist: updatedChecklist,
+    );
+  }
+
+  Future<void> _saveCurrent(AppProvider p, MaterialItem base) async {
+    final edited = _buildEditedMaterial(base);
+    await p.saveMaterial(edited);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Perubahan ${edited.materialCode} berhasil disimpan.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _saveAsNew(AppProvider p, MaterialItem base) async {
+    final nameCtrl = TextEditingController(
+      text: _descCtrl.text.trim().isEmpty
+          ? 'New Material Copy'
+          : '${_descCtrl.text.trim()} (Copy)',
+    );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Save As (Simpan sebagai Item Baru)'),
+        content: TextField(
+          controller: nameCtrl,
+          decoration: const InputDecoration(
+            labelText: 'Deskripsi Material Baru',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save As'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      final edited = _buildEditedMaterial(base).copyWith(
+        materialDescription: nameCtrl.text.trim(),
+      );
+      final created = await p.duplicateMaterial(edited);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Disimpan sebagai item baru: ${created.materialCode}'),
+          ),
+        );
+      }
+    }
+  }
+
+  void _goToIndex(int nextIndex) {
+    setState(() {
+      _index = nextIndex;
+      _loadFromMaterial(widget.materials[_index]);
+    });
   }
 
   @override
@@ -46,6 +258,11 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
     final p = context.watch<AppProvider>();
     final m = widget.materials[_index];
     final photos = p.materialPhotosMap[m.id] ?? [];
+
+    final docQtyVal = double.tryParse(_docQtyCtrl.text.trim()) ?? 0;
+    final actualQtyVal = double.tryParse(_actualQtyCtrl.text.trim()) ?? 0;
+    final qtyDiff = actualQtyVal - docQtyVal;
+    final hasMismatch = qtyDiff.abs() > 0.0001;
 
     List<PhotoItemDisplay> byCat(String cat) => photos
         .where((ph) => ph.category == cat)
@@ -66,43 +283,43 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Row(
+              child: Column(
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed:
-                        _index > 0 ? () => setState(() => _index--) : null,
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${m.materialCode} — ${m.materialDescription}',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 16),
+                  Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.chevron_left),
+                        onPressed:
+                            _index > 0 ? () => _goToIndex(_index - 1) : null,
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${m.materialCode} — ${m.materialDescription}',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 16),
+                            ),
+                            Text(
+                              'Item ${_index + 1} of ${widget.materials.length} | Heat: ${m.heatNumberActual}',
+                              style: const TextStyle(
+                                  fontSize: 12, color: AppTheme.textMuted),
+                            ),
+                          ],
                         ),
-                        Text(
-                          'Item ${_index + 1} of ${widget.materials.length} | Heat: ${m.heatNumberActual}',
-                          style: const TextStyle(
-                              fontSize: 12, color: AppTheme.textMuted),
-                        ),
-                      ],
-                    ),
+                      ),
+                      StatusBadge(status: _status),
+                      IconButton(
+                        icon: const Icon(Icons.chevron_right),
+                        onPressed: _index < widget.materials.length - 1
+                            ? () => _goToIndex(_index + 1)
+                            : null,
+                      ),
+                    ],
                   ),
-                  StatusBadge(status: m.inspectionStatus),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    tooltip: 'Duplicate Material Form',
-                    icon: const Icon(Icons.copy_all),
-                    onPressed: () => p.duplicateMaterial(m),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.chevron_right),
-                    onPressed: _index < widget.materials.length - 1
-                        ? () => setState(() => _index++)
-                        : null,
-                  ),
+                  const SizedBox(height: 8),
+                  _actionButtonsRow(p, m),
                 ],
               ),
             ),
@@ -122,51 +339,21 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
                     spacing: 12,
                     runSpacing: 10,
                     children: [
-                      _field('Item Number', m.itemNumber,
-                          (v) => p.saveMaterial(m.copyWith(itemNumber: v))),
-                      _field(
-                          'Material Description',
-                          m.materialDescription,
-                          (v) => p.saveMaterial(
-                              m.copyWith(materialDescription: v)),
-                          width: 280),
-                      _field('Material Type', m.materialType,
-                          (v) => p.saveMaterial(m.copyWith(materialType: v))),
-                      _field('Material Grade', m.materialGrade,
-                          (v) => p.saveMaterial(m.copyWith(materialGrade: v))),
-                      _field(
-                          'Specification',
-                          m.materialSpecification,
-                          (v) => p.saveMaterial(
-                              m.copyWith(materialSpecification: v))),
-                      _field('Size / Dimension', m.sizeDimension,
-                          (v) => p.saveMaterial(m.copyWith(sizeDimension: v))),
-                      _field(
-                          'Nominal Thickness',
-                          m.nominalThickness,
-                          (v) => p.saveMaterial(
-                              m.copyWith(nominalThickness: v))),
-                      _field('Unit', m.unit,
-                          (v) => p.saveMaterial(m.copyWith(unit: v)),
-                          width: 100),
-                      _field('PO Number', m.poNumber,
-                          (v) => p.saveMaterial(m.copyWith(poNumber: v))),
-                      _field('DO Number', m.doNumber,
-                          (v) => p.saveMaterial(m.copyWith(doNumber: v))),
-                      _field('Manufacturer', m.manufacturer,
-                          (v) => p.saveMaterial(m.copyWith(manufacturer: v))),
-                      _field(
-                          'Country of Origin',
-                          m.countryOfOrigin,
-                          (v) =>
-                              p.saveMaterial(m.copyWith(countryOfOrigin: v))),
-                      _field(
-                          'Inspection Location',
-                          m.inspectionLocation,
-                          (v) => p.saveMaterial(
-                              m.copyWith(inspectionLocation: v))),
-                      _field('Inspector Name', m.inspectorName,
-                          (v) => p.saveMaterial(m.copyWith(inspectorName: v))),
+                      _field('Item Number', _itemNoCtrl),
+                      _field('Material Description', _descCtrl, width: 280),
+                      _field('Material Type', _typeCtrl),
+                      _field('Material Grade', _gradeCtrl),
+                      _field('Specification', _specCtrl),
+                      _field('Size / Dimension', _sizeCtrl),
+                      _field('Nominal Thickness', _thickCtrl),
+                      _field('Unit', _unitCtrl, width: 100),
+                      _field('PO Number', _poCtrl),
+                      _field('DO Number', _doCtrl),
+                      _field('Manufacturer', _mfgCtrl),
+                      _field('Country of Origin', _originCtrl),
+                      _field('Inspection Location', _locCtrl),
+                      _field('Inspector Name', _inspectorCtrl),
+                      _field('Remarks', _remarksCtrl, width: 280),
                     ],
                   ),
                 ],
@@ -188,26 +375,20 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
                     spacing: 12,
                     runSpacing: 10,
                     children: [
-                      _field(
-                          'Doc Quantity',
-                          '${m.documentQuantity}',
-                          (v) => p.saveMaterial(m.copyWith(
-                              documentQuantity: double.tryParse(v) ?? 0))),
-                      _field(
-                          'Actual Quantity',
-                          '${m.actualQuantity}',
-                          (v) => p.saveMaterial(m.copyWith(
-                              actualQuantity: double.tryParse(v) ?? 0))),
+                      _field('Doc Quantity', _docQtyCtrl,
+                          numeric: true, onChanged: (_) => setState(() {})),
+                      _field('Actual Quantity', _actualQtyCtrl,
+                          numeric: true, onChanged: (_) => setState(() {})),
                       SizedBox(
                         width: 200,
                         child: InputDecorator(
                           decoration: const InputDecoration(
                               labelText: 'Quantity Difference'),
                           child: Text(
-                            '${m.quantityDifference.toStringAsFixed(2)} ${m.unit}',
+                            '${qtyDiff.toStringAsFixed(2)} ${_unitCtrl.text}',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              color: m.hasQuantityMismatch
+                              color: hasMismatch
                                   ? AppTheme.statusReject
                                   : AppTheme.statusAccept,
                             ),
@@ -216,7 +397,7 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
                       ),
                     ],
                   ),
-                  if (m.hasQuantityMismatch)
+                  if (hasMismatch)
                     Container(
                       margin: const EdgeInsets.only(top: 8),
                       padding: const EdgeInsets.all(8),
@@ -238,22 +419,13 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
                     runSpacing: 10,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      _field('Heat Number (Document)', m.heatNumberDoc,
-                          (v) => p.saveMaterial(m.copyWith(heatNumberDoc: v))),
-                      _field(
-                          'Heat Number (Actual)',
-                          m.heatNumberActual,
-                          (v) =>
-                              p.saveMaterial(m.copyWith(heatNumberActual: v))),
-                      _field(
-                          'Certificate Number',
-                          m.certificateNumber,
-                          (v) => p.saveMaterial(
-                              m.copyWith(certificateNumber: v))),
+                      _field('Heat Number (Document)', _heatDocCtrl),
+                      _field('Heat Number (Actual)', _heatActualCtrl),
+                      _field('Certificate Number', _certNoCtrl),
                       SizedBox(
                         width: 200,
                         child: DropdownButtonFormField<String>(
-                          value: m.heatVerificationResult,
+                          value: _heatVerify,
                           decoration: const InputDecoration(
                               labelText: 'Heat Verification'),
                           items: const [
@@ -266,8 +438,7 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
                               .toList(),
                           onChanged: (v) {
                             if (v != null) {
-                              p.saveMaterial(
-                                  m.copyWith(heatVerificationResult: v));
+                              setState(() => _heatVerify = v);
                             }
                           },
                         ),
@@ -289,8 +460,8 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
                       style:
                           TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                   const SizedBox(height: 8),
-                  ...List.generate(m.checklist.length, (ci) {
-                    final item = m.checklist[ci];
+                  ...List.generate(_checklist.length, (ci) {
+                    final item = _checklist[ci];
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Row(
@@ -309,29 +480,19 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
                                   .toList(),
                               onChanged: (v) {
                                 if (v == null) return;
-                                final updated =
-                                    List<PhysicalChecklistItem>.from(
-                                        m.checklist);
-                                updated[ci] = item.copyWith(result: v);
-                                p.saveMaterial(m.copyWith(checklist: updated));
+                                setState(() {
+                                  _checklist[ci] = item.copyWith(result: v);
+                                });
                               },
                             ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             flex: 3,
-                            child: TextFormField(
-                              key: ValueKey('${m.id}-chk-$ci-${item.remarks}'),
-                              initialValue: item.remarks,
+                            child: TextField(
+                              controller: _checklistRemarkCtrls[ci],
                               decoration:
                                   const InputDecoration(hintText: 'Remarks'),
-                              onFieldSubmitted: (v) {
-                                final updated =
-                                    List<PhysicalChecklistItem>.from(
-                                        m.checklist);
-                                updated[ci] = item.copyWith(remarks: v);
-                                p.saveMaterial(m.copyWith(checklist: updated));
-                              },
                             ),
                           ),
                         ],
@@ -411,8 +572,9 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
           PhotoCategoryCard(
             title: '5. Additional Documentation',
             subtitle: 'Optional supporting photos',
-            status:
-                byCat(AppConstants.photoCatAdditional).isEmpty ? 'Optional' : 'Complete',
+            status: byCat(AppConstants.photoCatAdditional).isEmpty
+                ? 'Optional'
+                : 'Complete',
             photos: byCat(AppConstants.photoCatAdditional),
             onAddPhoto: (path, cap) => p.addMaterialPhoto(
                 material: m,
@@ -427,32 +589,35 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
-              child: Row(
+              child: Column(
                 children: [
-                  Expanded(
-                    child: CheckboxListTile(
-                      value: m.docsConfirmed,
-                      title: const Text(
-                          'Confirm 4 Mandatory Photo Categories Complete'),
-                      onChanged: (v) =>
-                          p.saveMaterial(m.copyWith(docsConfirmed: v ?? false)),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: CheckboxListTile(
+                          value: _docsConfirmed,
+                          title: const Text(
+                              'Confirm 4 Mandatory Photo Categories Complete'),
+                          onChanged: (v) =>
+                              setState(() => _docsConfirmed = v ?? false),
+                        ),
+                      ),
+                      DropdownButton<String>(
+                        value: _status,
+                        items: AppConstants.materialStatuses
+                            .map((s) =>
+                                DropdownMenuItem(value: s, child: Text(s)))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) {
+                            setState(() => _status = v);
+                          }
+                        },
+                      ),
+                    ],
                   ),
-                  DropdownButton<String>(
-                    value: AppConstants.materialStatuses
-                            .contains(m.inspectionStatus)
-                        ? m.inspectionStatus
-                        : AppConstants.statusPending,
-                    items: AppConstants.materialStatuses
-                        .map((s) =>
-                            DropdownMenuItem(value: s, child: Text(s)))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) {
-                        p.saveMaterial(m.copyWith(inspectionStatus: v));
-                      }
-                    },
-                  ),
+                  const SizedBox(height: 12),
+                  _actionButtonsRow(p, m),
                 ],
               ),
             ),
@@ -462,15 +627,50 @@ class _MaterialDetailViewState extends State<MaterialDetailView> {
     );
   }
 
-  Widget _field(String label, String value, ValueChanged<String> onSubmitted,
-      {double width = 190}) {
+  Widget _actionButtonsRow(AppProvider p, MaterialItem m) {
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppTheme.navyBlue,
+              side: const BorderSide(color: AppTheme.navyBlue),
+              padding: const EdgeInsets.symmetric(vertical: 11),
+            ),
+            onPressed: () => _saveAsNew(p, m),
+            icon: const Icon(Icons.save_as, size: 18),
+            label: const Text('Save As'),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 11),
+            ),
+            onPressed: () => _saveCurrent(p, m),
+            icon: const Icon(Icons.save, size: 18),
+            label: const Text('Save'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _field(
+    String label,
+    TextEditingController controller, {
+    double width = 190,
+    bool numeric = false,
+    ValueChanged<String>? onChanged,
+  }) {
     return SizedBox(
       width: width,
-      child: TextFormField(
-        key: ValueKey('$label-$value'),
-        initialValue: value,
+      child: TextField(
+        controller: controller,
+        keyboardType: numeric ? TextInputType.number : TextInputType.text,
         decoration: InputDecoration(labelText: label),
-        onFieldSubmitted: onSubmitted,
+        onChanged: onChanged,
       ),
     );
   }
