@@ -8,6 +8,7 @@ import '../../data/models/ndt_model.dart';
 import '../../providers/app_provider.dart';
 import '../widgets/status_badge.dart';
 import 'ndt_joint_detail_screen.dart';
+import 'project_management_screen.dart';
 
 class NdtInspectionScreen extends StatefulWidget {
   const NdtInspectionScreen({super.key});
@@ -18,9 +19,20 @@ class NdtInspectionScreen extends StatefulWidget {
 
 class _NdtInspectionScreenState extends State<NdtInspectionScreen> {
   NdtInspection? _selectedNdt;
-  bool _isSpreadsheetMode = true;
+  String _viewMode = 'card'; // 'card', 'table', 'detail'
+  bool _initializedMode = false;
   int _selectedJointIdx = 0;
   String _search = '';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initializedMode) {
+      _initializedMode = true;
+      final width = MediaQuery.of(context).size.width;
+      _viewMode = width >= 900 ? 'table' : 'card';
+    }
+  }
 
   Future<void> _createNdtDialog(BuildContext context) async {
     final eqCtrl = TextEditingController();
@@ -28,31 +40,31 @@ class _NdtInspectionScreenState extends State<NdtInspectionScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('New NDT Penetrant Test (PT) Inspection'),
+        title: const Text('Buat Inspeksi NDT PT Baru'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
                 controller: eqCtrl,
                 decoration:
-                    const InputDecoration(labelText: 'Equipment Name *')),
+                    const InputDecoration(labelText: 'Nama Equipment *')),
             const SizedBox(height: 10),
             TextField(
                 controller: vesCtrl,
                 decoration:
-                    const InputDecoration(labelText: 'Vessel Number *')),
+                    const InputDecoration(labelText: 'Nomor Vessel *')),
           ],
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: const Text('Batal')),
           ElevatedButton(
             onPressed: () {
               if (eqCtrl.text.trim().isEmpty) return;
               Navigator.pop(ctx, true);
             },
-            child: const Text('Create'),
+            child: const Text('Buat'),
           ),
         ],
       ),
@@ -89,7 +101,7 @@ class _NdtInspectionScreenState extends State<NdtInspectionScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('NDT PT Parameters & Consumables'),
+        title: const Text('Parameter & Consumable PT'),
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(
@@ -98,19 +110,19 @@ class _NdtInspectionScreenState extends State<NdtInspectionScreen> {
               runSpacing: 10,
               children: [
                 _dlgField('Equipment Number', eqNo),
-                _dlgField('Location', loc),
+                _dlgField('Lokasi', loc),
                 _dlgField('Material Spec', matSpec),
                 _dlgField('Welding Process', weldProc),
-                _dlgField('Inspection Standard', std),
-                _dlgField('Inspection Procedure', proc),
-                _dlgField('Penetrant Type', pen),
-                _dlgField('Penetrant Batch', penBatch),
-                _dlgField('Developer Type', dev),
-                _dlgField('Developer Batch', devBatch),
-                _dlgField('Cleaner Type', cln),
-                _dlgField('Cleaner Batch', clnBatch),
-                _dlgField('Ambient Temp', ambT),
-                _dlgField('Surface Temp', surfT),
+                _dlgField('Standar Inspeksi', std),
+                _dlgField('Prosedur Inspeksi', proc),
+                _dlgField('Tipe Penetrant', pen),
+                _dlgField('Batch Penetrant', penBatch),
+                _dlgField('Tipe Developer', dev),
+                _dlgField('Batch Developer', devBatch),
+                _dlgField('Tipe Cleaner', cln),
+                _dlgField('Batch Cleaner', clnBatch),
+                _dlgField('Suhu Ruangan', ambT),
+                _dlgField('Suhu Permukaan', surfT),
                 _dlgField('Dwell Time', dwell),
                 _dlgField('Development Time', devTime),
               ],
@@ -120,10 +132,10 @@ class _NdtInspectionScreenState extends State<NdtInspectionScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: const Text('Batal')),
           ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save')),
+              child: const Text('Simpan')),
         ],
       ),
     );
@@ -159,10 +171,12 @@ class _NdtInspectionScreenState extends State<NdtInspectionScreen> {
         ),
       );
 
-  Widget _jointPhotoCell(NdtJoint j, String category, AppProvider p) {
+  Widget _jointPhotoChip(NdtJoint j, String category, AppProvider p) {
     final photos = (p.jointPhotosMap[j.id] ?? [])
         .where((ph) => ph.category == category)
         .toList();
+    final hasPhoto = photos.isNotEmpty;
+
     return PopupMenuButton<String>(
       onSelected: (action) async {
         if (action == 'camera') {
@@ -171,6 +185,13 @@ class _NdtInspectionScreenState extends State<NdtInspectionScreen> {
           if (img != null) {
             await p.addJointPhoto(
                 joint: j, category: category, sourcePath: img.path);
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                    content:
+                        Text('Foto disimpan & ditambahkan ke Galeri (Q-Inspect)')),
+              );
+            }
           }
         } else if (action == 'gallery') {
           final img = await ImagePicker()
@@ -182,30 +203,36 @@ class _NdtInspectionScreenState extends State<NdtInspectionScreen> {
         }
       },
       itemBuilder: (_) => const [
-        PopupMenuItem(value: 'camera', child: Text('Take Photo (Camera)')),
-        PopupMenuItem(value: 'gallery', child: Text('Upload from Gallery')),
+        PopupMenuItem(value: 'camera', child: Text('Ambil Foto (Kamera)')),
+        PopupMenuItem(value: 'gallery', child: Text('Pilih dari Galeri')),
       ],
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
+          color: hasPhoto
+              ? AppTheme.statusAccept.withOpacity(0.08)
+              : AppTheme.lightGray,
           border: Border.all(
-              color: photos.isEmpty ? AppTheme.statusHold : AppTheme.statusAccept),
-          borderRadius: BorderRadius.circular(6),
+              color: hasPhoto ? AppTheme.statusAccept : AppTheme.borderGray),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (photos.isNotEmpty && File(photos.first.filePath).existsSync())
-              Image.file(File(photos.first.filePath),
-                  width: 26, height: 26, fit: BoxFit.cover)
-            else
-              Icon(Icons.camera_alt,
-                  size: 16,
-                  color: photos.isEmpty
-                      ? AppTheme.statusHold
-                      : AppTheme.statusAccept),
-            const SizedBox(width: 4),
-            Text('${photos.length}', style: const TextStyle(fontSize: 12)),
+            Icon(
+              hasPhoto ? Icons.check_circle : Icons.camera_alt_outlined,
+              size: 15,
+              color: hasPhoto ? AppTheme.statusAccept : AppTheme.textMuted,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              '$category (${photos.length})',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: hasPhoto ? AppTheme.statusAccept : AppTheme.textDark,
+              ),
+            ),
           ],
         ),
       ),
@@ -216,7 +243,38 @@ class _NdtInspectionScreenState extends State<NdtInspectionScreen> {
   Widget build(BuildContext context) {
     final p = context.watch<AppProvider>();
     if (p.activeProject == null) {
-      return const Center(child: Text('Please select a Project first.'));
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.folder_off_outlined,
+                  size: 48, color: AppTheme.textMuted),
+              const SizedBox(height: 12),
+              const Text(
+                'Pilih atau buat Project terlebih dahulu.',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(title: const Text('Manajemen Project')),
+                        body: const ProjectManagementScreen(),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Buka Manajemen Project'),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     final ndt = _selectedNdt ??
@@ -233,101 +291,121 @@ class _NdtInspectionScreenState extends State<NdtInspectionScreen> {
     }).toList();
 
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          // Clean Header
+          Row(
             children: [
-              const Text('NDT Penetrant Test (PT) Inspection',
+              const Expanded(
+                child: Text(
+                  'NDT Penetrant Test (PT)',
                   style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.navyBlue)),
-              Wrap(
-                spacing: 8,
-                children: [
-                  if (p.projectNdtInspections.isNotEmpty)
-                    DropdownButton<String>(
-                      value: ndt?.id,
-                      items: p.projectNdtInspections
-                          .map((x) => DropdownMenuItem(
-                              value: x.id,
-                              child: Text('${x.vesselNumber} - ${x.equipmentName}')))
-                          .toList(),
-                      onChanged: (id) {
-                        setState(() {
-                          _selectedNdt = p.projectNdtInspections
-                              .firstWhere((x) => x.id == id);
-                        });
-                      },
-                    ),
-                  ElevatedButton.icon(
-                    onPressed: () => _createNdtDialog(context),
-                    icon: const Icon(Icons.add),
-                    label: const Text('New PT Inspection'),
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.navyBlue,
                   ),
-                ],
+                ),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+                onPressed: () => _createNdtDialog(context),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('PT Baru'),
               ),
             ],
           ),
-          if (ndt != null) ...[
+          if (p.projectNdtInspections.isNotEmpty && ndt != null) ...[
             const SizedBox(height: 10),
             Card(
-              child: ListTile(
-                title: Text(
-                    '${ndt.equipmentName} (Vessel: ${ndt.vesselNumber}) • Std: ${ndt.inspectionStandard}',
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(
-                    'Penetrant: ${ndt.penetrantType} (${ndt.penetrantBatchNumber}) | Dwell: ${ndt.dwellTime} | Dev: ${ndt.developmentTime}'),
-                trailing: OutlinedButton.icon(
-                  icon: const Icon(Icons.tune),
-                  label: const Text('PT Parameters'),
-                  onPressed: () => _editNdtParamsDialog(context, ndt),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          isExpanded: true,
+                          value: ndt.id,
+                          items: p.projectNdtInspections
+                              .map((x) => DropdownMenuItem(
+                                    value: x.id,
+                                    child: Text(
+                                      '${x.vesselNumber} - ${x.equipmentName}',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 14),
+                                    ),
+                                  ))
+                              .toList(),
+                          onChanged: (id) {
+                            setState(() {
+                              _selectedNdt = p.projectNdtInspections
+                                  .firstWhere((x) => x.id == id);
+                            });
+                          },
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Parameter PT',
+                      icon: const Icon(Icons.tune, color: AppTheme.navyBlue),
+                      onPressed: () => _editNdtParamsDialog(context, ndt),
+                    ),
+                  ],
                 ),
               ),
             ),
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            Row(
               children: [
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(
-                        value: true,
-                        icon: Icon(Icons.table_chart, size: 16),
-                        label: Text('Spreadsheet View')),
-                    ButtonSegment(
-                        value: false,
-                        icon: Icon(Icons.article_outlined, size: 16),
-                        label: Text('Detail Joint View')),
-                  ],
-                  selected: {_isSpreadsheetMode},
-                  onSelectionChanged: (s) =>
-                      setState(() => _isSpreadsheetMode = s.first),
-                ),
-                SizedBox(
-                  width: 220,
+                Expanded(
                   child: TextField(
                     decoration: const InputDecoration(
-                      hintText: 'Search Joint No / Vessel...',
+                      hintText: 'Cari Joint No / Vessel...',
                       prefixIcon: Icon(Icons.search, size: 18),
                     ),
                     onChanged: (v) => setState(() => _search = v.trim()),
                   ),
                 ),
+                const SizedBox(width: 8),
                 ElevatedButton.icon(
                   onPressed: () => p.createJoint(ndt),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add Joint'),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Joint'),
                 ),
               ],
+            ),
+            const SizedBox(height: 10),
+            SegmentedButton<String>(
+              showSelectedIcon: false,
+              style: ButtonStyle(
+                visualDensity: VisualDensity.compact,
+                padding: WidgetStateProperty.all(
+                    const EdgeInsets.symmetric(horizontal: 10)),
+              ),
+              segments: const [
+                ButtonSegment(
+                    value: 'card',
+                    icon: Icon(Icons.view_agenda_outlined, size: 16),
+                    label: Text('Kartu', style: TextStyle(fontSize: 12))),
+                ButtonSegment(
+                    value: 'table',
+                    icon: Icon(Icons.table_chart_outlined, size: 16),
+                    label: Text('Tabel', style: TextStyle(fontSize: 12))),
+                ButtonSegment(
+                    value: 'detail',
+                    icon: Icon(Icons.article_outlined, size: 16),
+                    label: Text('Detail', style: TextStyle(fontSize: 12))),
+              ],
+              selected: {_viewMode},
+              onSelectionChanged: (s) => setState(() => _viewMode = s.first),
             ),
             const SizedBox(height: 10),
           ],
@@ -335,76 +413,148 @@ class _NdtInspectionScreenState extends State<NdtInspectionScreen> {
             child: ndt == null
                 ? const Center(
                     child: Text(
-                        'Create a New PT Inspection to start adding weld joints.'))
+                      'Belum ada inspeksi NDT PT.\nTekan "+ PT Baru" untuk memulai.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppTheme.textMuted),
+                    ),
+                  )
                 : joints.isEmpty
                     ? const Center(
-                        child: Text('No joints yet. Click "Add Joint" above.'))
-                    : _isSpreadsheetMode
-                        ? Card(
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: SingleChildScrollView(
-                                child: DataTable(
-                                  columnSpacing: 14,
-                                  columns: const [
-                                    DataColumn(label: Text('No.')),
-                                    DataColumn(label: Text('Vessel No')),
-                                    DataColumn(label: Text('Joint No')),
-                                    DataColumn(label: Text('Location')),
-                                    DataColumn(label: Text('Weld Type')),
-                                    DataColumn(label: Text('Material Spec')),
-                                    DataColumn(label: Text('Date')),
-                                    DataColumn(label: Text('Before Photo')),
-                                    DataColumn(label: Text('After Photo')),
-                                    DataColumn(label: Text('Indication')),
-                                    DataColumn(label: Text('Evaluation')),
-                                    DataColumn(label: Text('Status')),
-                                    DataColumn(label: Text('Remarks')),
-                                  ],
-                                  rows: List.generate(joints.length, (i) {
-                                    final j = joints[i];
-                                    return DataRow(cells: [
-                                      DataCell(Text('${j.itemNo}')),
-                                      DataCell(Text(j.vesselNumber)),
-                                      DataCell(InkWell(
-                                        onTap: () => setState(() {
-                                          _selectedJointIdx = i;
-                                          _isSpreadsheetMode = false;
-                                        }),
-                                        child: Text(j.jointNumber,
-                                            style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                color: AppTheme.navyBlue,
-                                                decoration:
-                                                    TextDecoration.underline)),
-                                      )),
-                                      DataCell(Text(j.jointLocation)),
-                                      DataCell(Text(j.weldType)),
-                                      DataCell(Text(j.materialSpecification)),
-                                      DataCell(Text(j.inspectionDate)),
-                                      DataCell(_jointPhotoCell(
-                                          j, AppConstants.ndtPhotoBefore, p)),
-                                      DataCell(_jointPhotoCell(
-                                          j, AppConstants.ndtPhotoAfter, p)),
-                                      DataCell(Text(j.typeOfIndication)),
-                                      DataCell(Text(j.evaluationResult)),
-                                      DataCell(
-                                          StatusBadge(status: j.inspectionStatus)),
-                                      DataCell(Text(j.remarks)),
-                                    ]);
-                                  }),
-                                ),
+                        child: Text(
+                          'Belum ada joint.\nTekan "+ Joint" untuk menambahkan.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppTheme.textMuted),
+                        ),
+                      )
+                    : _viewMode == 'card'
+                        ? _buildJointCardList(joints, p)
+                        : _viewMode == 'table'
+                            ? _buildJointTable(joints, p)
+                            : NdtJointDetailView(
+                                joints: joints,
+                                initialIndex: _selectedJointIdx >= joints.length
+                                    ? 0
+                                    : _selectedJointIdx,
                               ),
-                            ),
-                          )
-                        : NdtJointDetailView(
-                            joints: joints,
-                            initialIndex: _selectedJointIdx >= joints.length
-                                ? 0
-                                : _selectedJointIdx,
-                          ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildJointCardList(List<NdtJoint> joints, AppProvider p) {
+    return ListView.separated(
+      itemCount: joints.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (context, i) {
+        final j = joints[i];
+        return Card(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() {
+              _selectedJointIdx = i;
+              _viewMode = 'detail';
+            }),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        '${j.jointCode} • Joint ${j.jointNumber}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: AppTheme.navyBlue,
+                        ),
+                      ),
+                      const Spacer(),
+                      StatusBadge(status: j.inspectionStatus),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Lokasi: ${j.jointLocation.isEmpty ? '-' : j.jointLocation} • Weld: ${j.weldType.isEmpty ? '-' : j.weldType}',
+                    style: const TextStyle(
+                        fontSize: 12.5, color: AppTheme.textDark),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Indikasi: ${j.typeOfIndication} • Evaluasi: ${j.evaluationResult}',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppTheme.textMuted),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      _jointPhotoChip(j, AppConstants.ndtPhotoBefore, p),
+                      const SizedBox(width: 8),
+                      _jointPhotoChip(j, AppConstants.ndtPhotoAfter, p),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildJointTable(List<NdtJoint> joints, AppProvider p) {
+    return Card(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SingleChildScrollView(
+          child: DataTable(
+            columnSpacing: 14,
+            columns: const [
+              DataColumn(label: Text('No.')),
+              DataColumn(label: Text('Vessel No')),
+              DataColumn(label: Text('Joint No')),
+              DataColumn(label: Text('Location')),
+              DataColumn(label: Text('Weld Type')),
+              DataColumn(label: Text('Material Spec')),
+              DataColumn(label: Text('Date')),
+              DataColumn(label: Text('Before Photo')),
+              DataColumn(label: Text('After Photo')),
+              DataColumn(label: Text('Indication')),
+              DataColumn(label: Text('Evaluation')),
+              DataColumn(label: Text('Status')),
+              DataColumn(label: Text('Remarks')),
+            ],
+            rows: List.generate(joints.length, (i) {
+              final j = joints[i];
+              return DataRow(cells: [
+                DataCell(Text('${j.itemNo}')),
+                DataCell(Text(j.vesselNumber)),
+                DataCell(InkWell(
+                  onTap: () => setState(() {
+                    _selectedJointIdx = i;
+                    _viewMode = 'detail';
+                  }),
+                  child: Text(j.jointNumber,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.navyBlue,
+                          decoration: TextDecoration.underline)),
+                )),
+                DataCell(Text(j.jointLocation)),
+                DataCell(Text(j.weldType)),
+                DataCell(Text(j.materialSpecification)),
+                DataCell(Text(j.inspectionDate)),
+                DataCell(_jointPhotoChip(j, AppConstants.ndtPhotoBefore, p)),
+                DataCell(_jointPhotoChip(j, AppConstants.ndtPhotoAfter, p)),
+                DataCell(Text(j.typeOfIndication)),
+                DataCell(Text(j.evaluationResult)),
+                DataCell(StatusBadge(status: j.inspectionStatus)),
+                DataCell(Text(j.remarks)),
+              ]);
+            }),
+          ),
+        ),
       ),
     );
   }

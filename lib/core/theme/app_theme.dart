@@ -54,14 +54,39 @@ class AppTheme {
       appBarTheme: const AppBarTheme(
         backgroundColor: navyBlue,
         foregroundColor: Colors.white,
-        elevation: 1,
+        elevation: 0,
         centerTitle: false,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        indicatorColor: navyBlue.withOpacity(0.12),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: navyBlue,
+            );
+          }
+          return const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: textMuted,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const IconThemeData(color: navyBlue, size: 22);
+          }
+          return const IconThemeData(color: textMuted, size: 22);
+        }),
       ),
       cardTheme: CardTheme(
         color: Colors.white,
-        elevation: 1,
+        elevation: 0.5,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
           side: const BorderSide(color: borderGray, width: 1),
         ),
       ),
@@ -69,7 +94,8 @@ class AppTheme {
         filled: true,
         fillColor: Colors.white,
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
           borderSide: const BorderSide(color: borderGray),

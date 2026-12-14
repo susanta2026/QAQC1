@@ -1,30 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../core/theme/app_theme.dart';
 import '../../providers/app_provider.dart';
-import 'backup_restore_screen.dart';
 import 'dashboard_screen.dart';
-import 'document_management_screen.dart';
-import 'material_certificate_screen.dart';
 import 'material_inspection_screen.dart';
+import 'more_menu_screen.dart';
 import 'ndt_inspection_screen.dart';
-import 'project_management_screen.dart';
-import 'report_generator_screen.dart';
-import 'settings_screen.dart';
 
 class MainShell extends StatelessWidget {
   const MainShell({super.key});
 
-  static const List<({String label, IconData icon})> _navItems = [
-    (label: 'Dashboard', icon: Icons.dashboard_outlined),
-    (label: 'Project Management', icon: Icons.folder_special_outlined),
-    (label: 'Material Inspection', icon: Icons.inventory_2_outlined),
-    (label: 'NDT Inspection', icon: Icons.science_outlined),
-    (label: 'Material Certificate', icon: Icons.verified_outlined),
-    (label: 'Document Management', icon: Icons.snippet_folder_outlined),
-    (label: 'Report Generator', icon: Icons.picture_as_pdf_outlined),
-    (label: 'Backup & Restore', icon: Icons.backup_outlined),
-    (label: 'Settings', icon: Icons.settings_outlined),
+  static const List<({String label, IconData icon, IconData selectedIcon})>
+      _navItems = [
+    (
+      label: 'Beranda',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home,
+    ),
+    (
+      label: 'Inspeksi Material',
+      icon: Icons.inventory_2_outlined,
+      selectedIcon: Icons.inventory_2,
+    ),
+    (
+      label: 'NDT PT',
+      icon: Icons.science_outlined,
+      selectedIcon: Icons.science,
+    ),
+    (
+      label: 'Lainnya',
+      icon: Icons.apps_outlined,
+      selectedIcon: Icons.apps,
+    ),
   ];
 
   Widget _buildBody(int index) {
@@ -32,21 +38,11 @@ class MainShell extends StatelessWidget {
       case 0:
         return const DashboardScreen();
       case 1:
-        return const ProjectManagementScreen();
-      case 2:
         return const MaterialInspectionScreen();
-      case 3:
+      case 2:
         return const NdtInspectionScreen();
-      case 4:
-        return const MaterialCertificateScreen();
-      case 5:
-        return const DocumentManagementScreen();
-      case 6:
-        return const ReportGeneratorScreen();
-      case 7:
-        return const BackupRestoreScreen();
-      case 8:
-        return const SettingsScreen();
+      case 3:
+        return const MoreMenuScreen();
       default:
         return const DashboardScreen();
     }
@@ -57,6 +53,8 @@ class MainShell extends StatelessWidget {
     final provider = context.watch<AppProvider>();
     final isWide = MediaQuery.of(context).size.width >= 900;
     final activeProj = provider.activeProject;
+    final currentIndex =
+        provider.selectedNavIndex.clamp(0, _navItems.length - 1);
 
     return Scaffold(
       appBar: AppBar(
@@ -65,19 +63,19 @@ class MainShell extends StatelessWidget {
             const Icon(Icons.verified_user, size: 22),
             const SizedBox(width: 8),
             const Text('Q-Inspect',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(width: 12),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            const SizedBox(width: 10),
             if (activeProj != null)
               Flexible(
                 child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.15),
+                    color: Colors.white.withOpacity(0.16),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
-                    'Project: ${activeProj.projectNumber} - ${activeProj.projectName}',
+                    '${activeProj.projectNumber} • ${activeProj.projectName}',
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12),
                   ),
@@ -93,59 +91,18 @@ class MainShell extends StatelessWidget {
           ),
         ],
       ),
-      drawer: isWide
-          ? null
-          : Drawer(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  DrawerHeader(
-                    decoration: const BoxDecoration(color: AppTheme.navyBlue),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        const Text('Q-Inspect',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 4),
-                        Text(
-                          activeProj != null
-                              ? '${activeProj.projectNumber} • ${activeProj.projectName}'
-                              : 'No Active Project',
-                          style: const TextStyle(
-                              color: Colors.white70, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                  for (int i = 0; i < _navItems.length; i++)
-                    ListTile(
-                      leading: Icon(_navItems[i].icon),
-                      title: Text(_navItems[i].label),
-                      selected: provider.selectedNavIndex == i,
-                      selectedTileColor: AppTheme.navyBlue.withOpacity(0.08),
-                      onTap: () {
-                        provider.setNavIndex(i);
-                        Navigator.pop(context);
-                      },
-                    ),
-                ],
-              ),
-            ),
       body: Row(
         children: [
           if (isWide)
             NavigationRail(
-              selectedIndex: provider.selectedNavIndex,
+              selectedIndex: currentIndex,
               extended: MediaQuery.of(context).size.width >= 1200,
               backgroundColor: Colors.white,
               onDestinationSelected: provider.setNavIndex,
               destinations: _navItems
                   .map((e) => NavigationRailDestination(
                         icon: Icon(e.icon),
+                        selectedIcon: Icon(e.selectedIcon),
                         label: Text(e.label),
                       ))
                   .toList(),
@@ -154,10 +111,23 @@ class MainShell extends StatelessWidget {
           Expanded(
             child: provider.isLoading
                 ? const Center(child: CircularProgressIndicator())
-                : _buildBody(provider.selectedNavIndex),
+                : _buildBody(currentIndex),
           ),
         ],
       ),
+      bottomNavigationBar: isWide
+          ? null
+          : NavigationBar(
+              selectedIndex: currentIndex,
+              onDestinationSelected: provider.setNavIndex,
+              destinations: _navItems
+                  .map((e) => NavigationDestination(
+                        icon: Icon(e.icon),
+                        selectedIcon: Icon(e.selectedIcon),
+                        label: e.label,
+                      ))
+                  .toList(),
+            ),
     );
   }
 }

@@ -1,13 +1,10 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:gal/gal.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// Manages structured, project-isolated local storage:
-/// QInspect/Projects/<ProjectCode>/
-///   |-- Material Inspection/<MaterialCode>/{Quantity, Physical, Heat Number, Certificate, Additional}
-///   |-- NDT Inspection/<VesselNo>/<JointCode>/{Before, After}
-///   |-- Reports/{PDF, Excel, Word}
-///   |-- Original Documents/
+/// Manages structured, project-isolated local storage AND saves photos to the device Gallery.
 class StorageService {
   static final StorageService instance = StorageService._();
   StorageService._();
@@ -32,6 +29,22 @@ class StorageService {
     return dir;
   }
 
+  Future<void> _saveToDeviceGalleryIfImage(String filePath) async {
+    if (kIsWeb) return;
+    if (!(Platform.isAndroid || Platform.isIOS)) return;
+    final ext = p.extension(filePath).toLowerCase();
+    if (ext != '.jpg' && ext != '.jpeg' && ext != '.png') return;
+    try {
+      final hasAccess = await Gal.hasAccess(toAlbum: true);
+      if (!hasAccess) {
+        await Gal.requestAccess(toAlbum: true);
+      }
+      await Gal.putImage(filePath, album: 'Q-Inspect');
+    } catch (_) {
+      // Never block inspection workflow if gallery permission is declined
+    }
+  }
+
   Future<String> saveMaterialPhotoFile({
     required String sourcePath,
     required String projectNumber,
@@ -53,6 +66,7 @@ class StorageService {
         '${_safeName(materialCode)}_${_safeName(category)}_${DateTime.now().millisecondsSinceEpoch}$ext';
     final destPath = p.join(catDir.path, fileName);
     await File(sourcePath).copy(destPath);
+    await _saveToDeviceGalleryIfImage(destPath);
     return destPath;
   }
 
@@ -65,7 +79,8 @@ class StorageService {
     required String category, // Before or After
   }) async {
     final projDir = await getProjectDir(projectNumber, projectName);
-    final vesselFolder = vesselNumber.trim().isEmpty ? 'Vessel_Default' : _safeName(vesselNumber);
+    final vesselFolder =
+        vesselNumber.trim().isEmpty ? 'Vessel_Default' : _safeName(vesselNumber);
     final catDir = Directory(p.join(
       projDir.path,
       'NDT Inspection',
@@ -80,6 +95,7 @@ class StorageService {
         '${_safeName(jointCode)}_${_safeName(category)}_${DateTime.now().millisecondsSinceEpoch}$ext';
     final destPath = p.join(catDir.path, fileName);
     await File(sourcePath).copy(destPath);
+    await _saveToDeviceGalleryIfImage(destPath);
     return destPath;
   }
 
@@ -92,7 +108,8 @@ class StorageService {
     final docDir = Directory(p.join(projDir.path, 'Original Documents'));
     if (!await docDir.exists()) await docDir.create(recursive: true);
     final baseName = p.basename(sourcePath);
-    final destPath = p.join(docDir.path, '${DateTime.now().millisecondsSinceEpoch}_$baseName');
+    final destPath =
+        p.join(docDir.path, '${DateTime.now().millisecondsSinceEpoch}_$baseName');
     await File(sourcePath).copy(destPath);
     return destPath;
   }

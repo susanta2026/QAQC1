@@ -1,7 +1,7 @@
 name: q_inspect
 description: Q-Inspect - Industrial QA/QC Material Inspection, Certificate Verification & NDT Penetrant Test Report Management System.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -29,6 +29,8 @@ dependencies:
   open_filex: ^4.5.0
   share_plus: ^10.0.2
   xml: ^6.5.0
+  gal: ^2.3.0
+  image: ^4.3.0
 
 dev_dependencies:
   flutter_test:

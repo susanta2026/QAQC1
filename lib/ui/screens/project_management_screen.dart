@@ -249,7 +249,7 @@ class _ProjectManagementScreenState extends State<ProjectManagementScreen> {
                                 )
                               else
                                 ElevatedButton(
-                                  onPressed: () => p.setNavIndex(2),
+                                  onPressed: () { p.setNavIndex(1); Navigator.of(context).popUntil((r) => r.isFirst); },
                                   child: const Text('Add Inspection'),
                                 ),
                               PopupMenuButton<String>(

@@ -1,7 +1,7 @@
 import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
@@ -10,6 +10,7 @@ import '../../providers/app_provider.dart';
 import '../widgets/status_badge.dart';
 import 'ai_material_generator_screen.dart';
 import 'material_detail_screen.dart';
+import 'project_management_screen.dart';
 
 class MaterialInspectionScreen extends StatefulWidget {
   const MaterialInspectionScreen({super.key});
@@ -20,12 +21,23 @@ class MaterialInspectionScreen extends StatefulWidget {
 }
 
 class _MaterialInspectionScreenState extends State<MaterialInspectionScreen> {
-  bool _isSpreadsheetMode = true;
+  String _viewMode = 'card'; // 'card', 'table', 'detail'
+  bool _initializedMode = false;
   String _search = '';
   String _statusFilter = 'All';
   int _selectedDetailIndex = 0;
   final Set<String> _selectedRowIds = {};
   MaterialItem? _clipboardMaterial;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initializedMode) {
+      _initializedMode = true;
+      final width = MediaQuery.of(context).size.width;
+      _viewMode = width >= 900 ? 'table' : 'card';
+    }
+  }
 
   Future<void> _handlePhotoCellAction(
       MaterialItem item, String category, String action) async {
@@ -36,6 +48,12 @@ class _MaterialInspectionScreenState extends State<MaterialInspectionScreen> {
       if (img != null) {
         await p.addMaterialPhoto(
             material: item, category: category, sourcePath: img.path);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content: Text('Foto disimpan & ditambahkan ke Galeri (Q-Inspect)')),
+          );
+        }
       }
     } else if (action == 'gallery') {
       final img = await ImagePicker()
@@ -63,11 +81,11 @@ class _MaterialInspectionScreenState extends State<MaterialInspectionScreen> {
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('${item.materialCode} - $category Photos'),
+          title: Text('${item.materialCode} - $category'),
           content: SizedBox(
             width: 420,
             child: photos.isEmpty
-                ? const Text('No photos in this category yet.')
+                ? const Text('Belum ada foto di kategori ini.')
                 : SingleChildScrollView(
                     child: Column(
                       children: photos.map((ph) {
@@ -96,52 +114,56 @@ class _MaterialInspectionScreenState extends State<MaterialInspectionScreen> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Close')),
+                child: const Text('Tutup')),
           ],
         ),
       );
     }
   }
 
-  Widget _photoCell(MaterialItem item, String category, AppProvider p) {
+  Widget _photoChip(
+      MaterialItem item, String category, String shortLabel, AppProvider p) {
     final photos = (p.materialPhotosMap[item.id] ?? [])
         .where((ph) => ph.category == category)
         .toList();
+    final hasPhoto = photos.isNotEmpty;
+
     return PopupMenuButton<String>(
-      tooltip: '$category Photo Actions',
+      tooltip: '$category Photo',
       onSelected: (action) => _handlePhotoCellAction(item, category, action),
       itemBuilder: (_) => const [
-        PopupMenuItem(value: 'camera', child: Text('Take Photo (Camera)')),
-        PopupMenuItem(value: 'gallery', child: Text('Upload from Gallery')),
+        PopupMenuItem(value: 'camera', child: Text('Ambil Foto (Kamera)')),
+        PopupMenuItem(value: 'gallery', child: Text('Pilih dari Galeri')),
         PopupMenuItem(value: 'file', child: Text('Upload File')),
-        PopupMenuItem(value: 'preview', child: Text('Preview / Manage')),
+        PopupMenuItem(value: 'preview', child: Text('Lihat / Hapus Foto')),
       ],
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
+          color: hasPhoto
+              ? AppTheme.statusAccept.withOpacity(0.08)
+              : AppTheme.lightGray,
           border: Border.all(
-              color: photos.isEmpty ? AppTheme.statusHold : AppTheme.statusAccept),
-          borderRadius: BorderRadius.circular(6),
+              color: hasPhoto ? AppTheme.statusAccept : AppTheme.borderGray),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (photos.isNotEmpty &&
-                File(photos.first.filePath).existsSync() &&
-                !photos.first.filePath.toLowerCase().endsWith('.pdf'))
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: Image.file(File(photos.first.filePath),
-                    width: 28, height: 28, fit: BoxFit.cover),
-              )
-            else
-              Icon(
-                photos.isEmpty ? Icons.add_a_photo : Icons.photo,
-                size: 18,
-                color: photos.isEmpty ? AppTheme.statusHold : AppTheme.statusAccept,
-              ),
+            Icon(
+              hasPhoto ? Icons.check_circle : Icons.add_a_photo_outlined,
+              size: 14,
+              color: hasPhoto ? AppTheme.statusAccept : AppTheme.textMuted,
+            ),
             const SizedBox(width: 4),
-            Text('${photos.length}', style: const TextStyle(fontSize: 12)),
+            Text(
+              '$shortLabel (${photos.length})',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: hasPhoto ? AppTheme.statusAccept : AppTheme.textDark,
+              ),
+            ),
           ],
         ),
       ),
@@ -153,16 +175,35 @@ class _MaterialInspectionScreenState extends State<MaterialInspectionScreen> {
     final p = context.watch<AppProvider>();
     if (p.activeProject == null) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Please select or create a Project first.'),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: () => p.setNavIndex(1),
-              child: const Text('Go to Project Management'),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.folder_off_outlined,
+                  size: 48, color: AppTheme.textMuted),
+              const SizedBox(height: 12),
+              const Text(
+                'Pilih atau buat Project terlebih dahulu.',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(title: const Text('Manajemen Project')),
+                        body: const ProjectManagementScreen(),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Buka Manajemen Project'),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -182,87 +223,118 @@ class _MaterialInspectionScreenState extends State<MaterialInspectionScreen> {
     }).toList();
 
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          // Clean Header Row
+          Row(
             children: [
-              const Text('Material Inspection',
+              const Expanded(
+                child: Text(
+                  'Inspeksi Material',
                   style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.navyBlue)),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(
-                          value: true,
-                          icon: Icon(Icons.table_chart, size: 16),
-                          label: Text('Spreadsheet View')),
-                      ButtonSegment(
-                          value: false,
-                          icon: Icon(Icons.article_outlined, size: 16),
-                          label: Text('Detail Material View')),
-                    ],
-                    selected: {_isSpreadsheetMode},
-                    onSelectionChanged: (s) =>
-                        setState(() => _isSpreadsheetMode = s.first),
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.navyBlue,
                   ),
-                  ElevatedButton.icon(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const AiMaterialGeneratorScreen()),
-                    ),
-                    icon: const Icon(Icons.document_scanner, size: 18),
-                    label: const Text('AI Material List (OCR)'),
-                  ),
-                  ElevatedButton.icon(
-                    onPressed: () async {
-                      await p.createMaterial(description: 'New Material Item');
-                    },
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Add Row'),
-                  ),
-                ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Import Daftar Material (OCR)',
+                icon: const Icon(Icons.document_scanner_outlined,
+                    color: AppTheme.navyBlue),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const AiMaterialGeneratorScreen()),
+                ),
+              ),
+              const SizedBox(width: 4),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+                onPressed: () async {
+                  await p.createMaterial(description: 'New Material Item');
+                },
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Tambah'),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          const SizedBox(height: 10),
+
+          // Search + Filter Row
+          Row(
             children: [
-              SizedBox(
-                width: 260,
+              Expanded(
                 child: TextField(
                   decoration: const InputDecoration(
-                    hintText: 'Search ID, description, heat, cert...',
+                    hintText: 'Cari kode, deskripsi, heat no...',
                     prefixIcon: Icon(Icons.search, size: 18),
                   ),
                   onChanged: (v) => setState(() => _search = v.trim()),
                 ),
               ),
-              DropdownButton<String>(
-                value: _statusFilter,
-                items: ['All', ...AppConstants.materialStatuses]
-                    .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                    .toList(),
-                onChanged: (v) => setState(() => _statusFilter = v ?? 'All'),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: AppTheme.borderGray),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _statusFilter,
+                    items: ['All', ...AppConstants.materialStatuses]
+                        .map((s) => DropdownMenuItem(
+                            value: s,
+                            child: Text(s, style: const TextStyle(fontSize: 13))))
+                        .toList(),
+                    onChanged: (v) =>
+                        setState(() => _statusFilter = v ?? 'All'),
+                  ),
+                ),
               ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // View Mode Selector + Bulk Actions
+          Row(
+            children: [
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                style: ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                  padding: WidgetStateProperty.all(
+                      const EdgeInsets.symmetric(horizontal: 10)),
+                ),
+                segments: const [
+                  ButtonSegment(
+                      value: 'card',
+                      icon: Icon(Icons.view_agenda_outlined, size: 16),
+                      label: Text('Kartu', style: TextStyle(fontSize: 12))),
+                  ButtonSegment(
+                      value: 'table',
+                      icon: Icon(Icons.table_chart_outlined, size: 16),
+                      label: Text('Tabel', style: TextStyle(fontSize: 12))),
+                  ButtonSegment(
+                      value: 'detail',
+                      icon: Icon(Icons.article_outlined, size: 16),
+                      label: Text('Detail', style: TextStyle(fontSize: 12))),
+                ],
+                selected: {_viewMode},
+                onSelectionChanged: (s) => setState(() => _viewMode = s.first),
+              ),
+              const Spacer(),
               if (_selectedRowIds.isNotEmpty)
-                OutlinedButton.icon(
+                IconButton(
+                  tooltip: 'Hapus (${_selectedRowIds.length})',
                   icon: const Icon(Icons.delete_sweep, color: Colors.red),
-                  label: Text('Delete (${_selectedRowIds.length})'),
                   onPressed: () async {
                     for (final id in _selectedRowIds.toList()) {
                       await p.deleteMaterial(id);
@@ -271,32 +343,123 @@ class _MaterialInspectionScreenState extends State<MaterialInspectionScreen> {
                   },
                 ),
               if (_clipboardMaterial != null)
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.paste),
-                  label: const Text('Paste Copied Row'),
+                IconButton(
+                  tooltip: 'Tempel Baris',
+                  icon: const Icon(Icons.paste, color: AppTheme.navyBlue),
                   onPressed: () async {
                     await p.duplicateMaterial(_clipboardMaterial!);
                   },
                 ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+
+          // Main Content
           Expanded(
             child: filtered.isEmpty
                 ? const Center(
                     child: Text(
-                        'No materials in this project. Use "AI Material List (OCR)" or "Add Row".'))
-                : _isSpreadsheetMode
-                    ? _buildSpreadsheetView(filtered, p)
-                    : MaterialDetailView(
-                        materials: filtered,
-                        initialIndex: _selectedDetailIndex >= filtered.length
-                            ? 0
-                            : _selectedDetailIndex,
-                      ),
+                      'Belum ada material.\nTekan "+ Tambah" atau ikon OCR di kanan atas.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppTheme.textMuted),
+                    ),
+                  )
+                : _viewMode == 'card'
+                    ? _buildCardListView(filtered, p)
+                    : _viewMode == 'table'
+                        ? _buildSpreadsheetView(filtered, p)
+                        : MaterialDetailView(
+                            materials: filtered,
+                            initialIndex:
+                                _selectedDetailIndex >= filtered.length
+                                    ? 0
+                                    : _selectedDetailIndex,
+                          ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildCardListView(List<MaterialItem> items, AppProvider p) {
+    return ListView.separated(
+      itemCount: items.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (context, i) {
+        final m = items[i];
+        return Card(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() {
+              _selectedDetailIndex = i;
+              _viewMode = 'detail';
+            }),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        m.materialCode,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: AppTheme.navyBlue,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (m.itemNumber.isNotEmpty)
+                        Text(
+                          '• Item ${m.itemNumber}',
+                          style: const TextStyle(
+                              fontSize: 12, color: AppTheme.textMuted),
+                        ),
+                      const Spacer(),
+                      StatusBadge(status: m.inspectionStatus),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    m.materialDescription.isEmpty
+                        ? '(Tanpa Deskripsi)'
+                        : m.materialDescription,
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Grade: ${m.materialGrade.isEmpty ? '-' : m.materialGrade} • Size: ${m.sizeDimension.isEmpty ? '-' : m.sizeDimension} • Qty: ${m.actualQuantity}/${m.documentQuantity} ${m.unit}',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppTheme.textMuted),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Heat: ${m.heatNumberActual.isEmpty ? '-' : m.heatNumberActual} • Cert: ${m.certificateNumber.isEmpty ? '-' : m.certificateNumber}',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppTheme.textMuted),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      _photoChip(m, AppConstants.photoCatQuantity, 'Qty', p),
+                      _photoChip(
+                          m, AppConstants.photoCatPhysical, 'Fisik', p),
+                      _photoChip(
+                          m, AppConstants.photoCatHeatNumber, 'Heat', p),
+                      _photoChip(
+                          m, AppConstants.photoCatCertificate, 'MTC', p),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -350,7 +513,7 @@ class _MaterialInspectionScreenState extends State<MaterialInspectionScreen> {
                       InkWell(
                         onTap: () => setState(() {
                           _selectedDetailIndex = i;
-                          _isSpreadsheetMode = false;
+                          _viewMode = 'detail';
                         }),
                         child: Text(m.materialCode,
                             style: const TextStyle(
@@ -408,10 +571,14 @@ class _MaterialInspectionScreenState extends State<MaterialInspectionScreen> {
                         m.certificateNumber,
                         (v) =>
                             p.saveMaterial(m.copyWith(certificateNumber: v)))),
-                    DataCell(_photoCell(m, AppConstants.photoCatQuantity, p)),
-                    DataCell(_photoCell(m, AppConstants.photoCatPhysical, p)),
-                    DataCell(_photoCell(m, AppConstants.photoCatHeatNumber, p)),
-                    DataCell(_photoCell(m, AppConstants.photoCatCertificate, p)),
+                    DataCell(
+                        _photoChip(m, AppConstants.photoCatQuantity, 'Qty', p)),
+                    DataCell(_photoChip(
+                        m, AppConstants.photoCatPhysical, 'Fisik', p)),
+                    DataCell(_photoChip(
+                        m, AppConstants.photoCatHeatNumber, 'Heat', p)),
+                    DataCell(_photoChip(
+                        m, AppConstants.photoCatCertificate, 'MTC', p)),
                     DataCell(
                       DropdownButton<String>(
                         value: AppConstants.materialStatuses
@@ -430,8 +597,8 @@ class _MaterialInspectionScreenState extends State<MaterialInspectionScreen> {
                         },
                       ),
                     ),
-                    DataCell(_inlineText(
-                        m.remarks, (v) => p.saveMaterial(m.copyWith(remarks: v)),
+                    DataCell(_inlineText(m.remarks,
+                        (v) => p.saveMaterial(m.copyWith(remarks: v)),
                         width: 150)),
                     DataCell(Row(
                       mainAxisSize: MainAxisSize.min,
@@ -447,7 +614,7 @@ class _MaterialInspectionScreenState extends State<MaterialInspectionScreen> {
                           icon: const Icon(Icons.open_in_new, size: 17),
                           onPressed: () => setState(() {
                             _selectedDetailIndex = i;
-                            _isSpreadsheetMode = false;
+                            _viewMode = 'detail';
                           }),
                         ),
                       ],
