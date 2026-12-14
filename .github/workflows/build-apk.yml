@@ -47,10 +47,10 @@ jobs:
           python3 - << 'PY'
           rb = "android/build.gradle"
           rbs = open(rb).read()
-          if "ext.flutter" not in rbs:
+          if "project.name != 'app'" not in rbs:
               rbs = rbs.replace(
-                  "allprojects {",
-                  "allprojects {\n    ext.flutter = [compileSdkVersion: 35, minSdkVersion: 21, targetSdkVersion: 35]",
+                  "subprojects {",
+                  "subprojects {\n    if (project.name != 'app') {\n        ext.flutter = [compileSdkVersion: 35, minSdkVersion: 21, targetSdkVersion: 35]\n    }",
                   1,
               )
               open(rb, "w").write(rbs)
